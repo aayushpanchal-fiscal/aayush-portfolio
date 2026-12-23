@@ -1,7 +1,3 @@
-"use client";
-
-import { motion } from "framer-motion";
-
 const AREAS = [
   {
     number: "01",
@@ -40,13 +36,9 @@ export default function FocusAreas() {
         </div>
 
         <div className="grid gap-5 md:grid-cols-3">
-          {AREAS.map((area, idx) => (
-            <motion.div
+          {AREAS.map((area) => (
+            <div
               key={area.number}
-              initial={{ opacity: 0, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.45, delay: idx * 0.08 }}
               className="rounded-xl border border-[#1e222b] bg-[#0f1116]/90 p-7 transition hover:border-[#f97316]/40"
             >
               <span className="text-xs font-medium tracking-[0.2em] text-[#f97316]">
@@ -58,7 +50,7 @@ export default function FocusAreas() {
               <p className="mt-3 text-sm leading-relaxed text-[#94a3b8]">
                 {area.description}
               </p>
-            </motion.div>
+            </div>
           ))}
         </div>
       </div>

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { motion } from "framer-motion";
 import { Mail, ArrowUpRight, Check } from "lucide-react";
 import { SITE_CONFIG } from "@/data/config";
 
@@ -10,7 +9,9 @@ export default function Contact() {
   const [status, setStatus] = useState("idle");
   const [copied, setCopied] = useState(false);
   const [message, setMessage] = useState("");
-  const [subject, setSubject] = useState("New Portfolio Message — aayushpanchal.com");
+  const [subject, setSubject] = useState(
+    "New Portfolio Message — aayushpanchal.com"
+  );
   const nameInputRef = useRef(null);
 
   useEffect(() => {
@@ -22,7 +23,6 @@ export default function Contact() {
         setSubject(e.detail.subject);
       }
       setStatus("idle");
-      // Smooth scroll ke baad seedha Name input par focus
       setTimeout(() => {
         nameInputRef.current?.focus({ preventScroll: true });
       }, 600);
@@ -81,13 +81,7 @@ export default function Contact() {
       className="border-t border-[#1e222b] px-6 py-20 md:py-28"
     >
       <div className="mx-auto max-w-6xl">
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          whileInView={{ opacity: 1, y: 0 }}
-          viewport={{ once: true, amount: 0.2 }}
-          transition={{ duration: 0.5 }}
-          className="grid items-start gap-12 lg:grid-cols-12"
-        >
+        <div className="grid items-start gap-12 lg:grid-cols-12">
           {/* Left Column */}
           <div className="lg:col-span-5">
             <p className="text-xs font-medium uppercase tracking-[0.2em] text-[#f97316]">
@@ -212,7 +206,7 @@ export default function Contact() {
               </form>
             </div>
           </div>
-        </motion.div>
+        </div>
       </div>
     </section>
   );

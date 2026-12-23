@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import { ArrowRight } from "lucide-react";
 
 const SERVICES = [
@@ -62,13 +61,9 @@ export default function Services() {
         </div>
 
         <div className="grid gap-5 sm:grid-cols-2">
-          {SERVICES.map((service, idx) => (
-            <motion.div
+          {SERVICES.map((service) => (
+            <div
               key={service.number}
-              initial={{ opacity: 0, y: 14 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.45, delay: idx * 0.06 }}
               className="flex flex-col justify-between rounded-xl border border-[#1e222b] bg-[#0f1116]/90 p-7 transition hover:border-[#f97316]/40"
             >
               <div>
@@ -96,7 +91,7 @@ export default function Services() {
                   />
                 </button>
               </div>
-            </motion.div>
+            </div>
           ))}
         </div>
 

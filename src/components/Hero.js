@@ -51,17 +51,14 @@ export default function Hero() {
   return (
     <section
       id="hero"
-      className="relative flex min-h-[88vh] items-center overflow-hidden px-6 py-20 md:py-24"
+      className="relative flex min-h-[88vh] items-center overflow-hidden px-5 py-20 sm:px-6 md:py-24"
     >
       <div
         className={`relative z-10 mx-auto grid w-full max-w-6xl items-center gap-12 ${
           showPhoto ? "md:grid-cols-12" : "md:grid-cols-1"
         }`}
       >
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6, ease: "easeOut" }}
+        <div
           className={`flex flex-col items-center text-center md:items-start md:text-left ${
             showPhoto ? "md:col-span-7" : "max-w-4xl"
           }`}
@@ -82,20 +79,24 @@ export default function Hero() {
             </div>
           )}
 
-          {/* 2. Clean Off-White Name + Crisp Dot (No color animation) */}
-          <h1 className="mt-4 text-5xl font-semibold tracking-tight text-[#f8fafc] sm:text-6xl md:text-7xl lg:text-8xl">
+          {/* 2. Clean Off-White Name — Single line on mobile */}
+          <h1 className="mt-4 whitespace-nowrap text-[2.25rem] font-semibold tracking-tight text-[#f8fafc] sm:text-6xl md:text-7xl lg:text-8xl">
             {name}
             <span className="text-[#f97316]">.</span>
           </h1>
 
-          {/* 3. Smooth Typewriter — Underline ONLY on typed text */}
-          <div className="mt-5 flex min-h-[3.25rem] flex-wrap items-center justify-center gap-x-2.5 text-2xl sm:min-h-[3.5rem] sm:text-3xl md:justify-start md:text-4xl">
+          {/* 3. Smooth Typewriter — Single line on mobile */}
+          <div className="mt-5 flex min-h-[2.75rem] flex-nowrap items-center justify-center gap-x-1.5 whitespace-nowrap text-[1.02rem] sm:min-h-[3.5rem] sm:gap-x-2.5 sm:text-3xl md:justify-start md:text-4xl">
             <span className="font-normal text-[#94a3b8]">Focused on</span>
             <span className="inline-flex items-center border-b-2 border-[#f97316] pb-0.5 font-medium text-[#f8fafc]">
               {displayed || "\u00A0"}
               <motion.span
                 animate={{ opacity: [1, 0, 1] }}
-                transition={{ duration: 0.9, repeat: Infinity, ease: "easeInOut" }}
+                transition={{
+                  duration: 0.9,
+                  repeat: Infinity,
+                  ease: "easeInOut",
+                }}
                 className="ml-0.5 inline-block h-[0.92em] w-[2px] bg-[#f97316]"
               />
             </span>
@@ -181,16 +182,11 @@ export default function Hero() {
               </svg>
             </a>
           </div>
-        </motion.div>
+        </div>
 
         {/* Future Photo Slot (Desktop) */}
         {showPhoto && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.8 }}
-            className="relative hidden md:col-span-5 md:block"
-          >
+          <div className="relative hidden md:col-span-5 md:block">
             <div className="relative h-[480px] w-full overflow-hidden">
               <img
                 src={photoUrl}
@@ -200,7 +196,7 @@ export default function Hero() {
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#08090c] via-transparent to-[#08090c]/40" />
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#08090c] via-transparent to-transparent" />
             </div>
-          </motion.div>
+          </div>
         )}
       </div>
     </section>

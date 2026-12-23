@@ -1,6 +1,3 @@
-"use client";
-
-import { motion } from "framer-motion";
 import { ArrowUpRight } from "lucide-react";
 
 const PORTALS = [
@@ -59,16 +56,12 @@ export default function Portals() {
         </div>
 
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {PORTALS.map((portal, idx) => (
-            <motion.a
+          {PORTALS.map((portal) => (
+            <a
               key={portal.name}
               href={portal.url}
               target="_blank"
               rel="noopener noreferrer"
-              initial={{ opacity: 0, y: 12 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.2 }}
-              transition={{ duration: 0.4, delay: idx * 0.05 }}
               className="group flex flex-col justify-between rounded-xl border border-[#1e222b] bg-[#0f1116]/90 p-6 transition hover:border-[#f97316]/40"
             >
               <div className="flex items-start justify-between gap-4">
@@ -86,7 +79,7 @@ export default function Portals() {
               <p className="mt-4 text-sm text-[#94a3b8]">
                 {portal.description}
               </p>
-            </motion.a>
+            </a>
           ))}
         </div>
       </div>
