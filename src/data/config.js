@@ -20,6 +20,6 @@ export const SITE_CONFIG = {
     "Accounting & Finance.",
     "Corporate Compliance.",
     "Structured Business Systems.",
-    "Ground-Level Operations.",
+    "Financial Management.",
   ],
 };
