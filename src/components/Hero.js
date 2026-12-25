@@ -115,7 +115,7 @@ export default function Hero() {
           {/* 6. Minimal Side-by-Side Pill Buttons */}
           <div className="mt-8 flex flex-row flex-wrap items-center justify-center gap-3 md:justify-start">
             <a
-              href="#services"
+              href="#about"
               className="group inline-flex items-center justify-center gap-1.5 rounded-full bg-[#f97316] px-5 py-2.5 text-xs font-semibold text-[#08090c] transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#fb923c] sm:px-6 sm:py-3 sm:text-sm"
             >
               <span>About Me</span>
@@ -125,7 +125,7 @@ export default function Hero() {
               />
             </a>
             <a
-              href="#about"
+              href="#contact"
               className="inline-flex items-center justify-center rounded-full border border-[#1e222b] bg-[#0f1116] px-5 py-2.5 text-xs font-medium text-[#f8fafc] transition-all duration-200 hover:-translate-y-0.5 hover:border-[#f97316]/60 hover:text-[#f97316] sm:px-6 sm:py-3 sm:text-sm"
             >
               Say Hello
