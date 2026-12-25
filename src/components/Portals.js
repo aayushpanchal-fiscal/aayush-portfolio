@@ -48,7 +48,7 @@ export default function Portals() {
       <div className="mx-auto max-w-6xl">
         <div className="mb-12">
           <p className="text-xs font-medium uppercase tracking-[0.2em] text-[#f97316]">
-            04 / Bookmarks
+            03 / Bookmarks
           </p>
           <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#f8fafc] sm:text-4xl">
             Official Indian Portals

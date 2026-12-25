@@ -117,7 +117,7 @@ export default function Contact() {
           {/* Left Column */}
           <div className="lg:col-span-5">
             <p className="text-xs font-medium uppercase tracking-[0.2em] text-[#f97316]">
-              05 / Contact
+              04 / Contact
             </p>
             <h2 className="mt-3 text-4xl font-semibold tracking-tight text-[#f8fafc] sm:text-5xl">
               Let&apos;s connect.
