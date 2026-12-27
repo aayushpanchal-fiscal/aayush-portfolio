@@ -1,15 +1,15 @@
-const AREAS = [
+const AREAS_OF_INTEREST = [
   {
     number: "01",
-    title: "Business Operations",
+    title: "Accounting & Taxation",
     description:
-      "Building streamlined processes, ground-level systems, and scalable workflows across ventures.",
+      "Core accounting principles, structured bookkeeping, direct & indirect tax fundamentals, and GST compliance.",
   },
   {
     number: "02",
     title: "Financial Management & Compliance",
     description:
-      "Accounting fundamentals, structured bookkeeping, taxation concepts, and regulatory discipline.",
+      "Budgeting, cash flow analysis, financial discipline, and staying aligned with statutory & regulatory frameworks.",
   },
   {
     number: "03",
@@ -19,40 +19,38 @@ const AREAS = [
   },
 ];
 
-export default function FocusAreas() {
+export default function Focus() {
   return (
     <section
       id="focus"
-      className="border-t border-[#1e222b] px-6 py-20 md:py-28"
+      className="max-w-4xl mx-auto px-6 py-20 border-t border-[#1E222B]"
     >
-      <div className="mx-auto max-w-6xl">
-        <div className="mb-12">
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-[#f97316]">
-            02 / What I Explore
-          </p>
-          <h2 className="mt-3 text-3xl font-semibold tracking-tight text-[#f8fafc] sm:text-4xl">
-            Core Areas of Interest
-          </h2>
-        </div>
+      <div className="mb-10">
+        <p className="text-xs font-medium uppercase tracking-[0.2em] text-[#F97316] mb-2">
+          02 / WHAT I EXPLORE
+        </p>
+        <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#F8FAFC]">
+          Core Areas of Interest
+        </h2>
+      </div>
 
-        <div className="grid gap-5 md:grid-cols-3">
-          {AREAS.map((area) => (
-            <div
-              key={area.number}
-              className="rounded-xl border border-[#1e222b] bg-[#0f1116]/90 p-7 transition hover:border-[#f97316]/40"
-            >
-              <span className="text-xs font-medium tracking-[0.2em] text-[#f97316]">
-                {area.number}
-              </span>
-              <h3 className="mt-4 text-lg font-medium text-[#f8fafc]">
-                {area.title}
-              </h3>
-              <p className="mt-3 text-sm leading-relaxed text-[#94a3b8]">
-                {area.description}
-              </p>
-            </div>
-          ))}
-        </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {AREAS_OF_INTEREST.map((item) => (
+          <div
+            key={item.number}
+            className="rounded-xl border border-[#1E222B] bg-[#0F1116] p-6 hover:border-[#334155] transition-all duration-200"
+          >
+            <span className="text-xs font-semibold text-[#F97316]">
+              {item.number}
+            </span>
+            <h3 className="mt-4 text-base font-semibold text-[#F8FAFC]">
+              {item.title}
+            </h3>
+            <p className="mt-2.5 text-sm leading-relaxed text-[#94A3B8]">
+              {item.description}
+            </p>
+          </div>
+        ))}
       </div>
     </section>
   );
