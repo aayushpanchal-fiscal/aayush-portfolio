@@ -107,11 +107,13 @@ function playPianoNote(freq, duration = 1.5, volume = 0.042) {
   }
 }
 
-export default function FinalOptimizedSurprisePage() {
+export default function FinalSurprisePage() {
   const [stage, setStage] = useState("envelope"); // envelope | catch | scratch | letter | finale
   const [opening, setOpening] = useState(false);
 
-  const [musicPlaying, setMusicPlaying] = useState(false);
+  // Music auto-on state
+  const [musicPlaying, setMusicPlaying] = useState(true);
+  const [userMuted, setUserMuted] = useState(false);
   const [trackIndex, setTrackIndex] = useState(0);
   const noteStepRef = useRef(0);
   const musicTimerRef = useRef(null);
@@ -121,9 +123,6 @@ export default function FinalOptimizedSurprisePage() {
   // Scratch card refs
   const scratchCanvasRef = useRef(null);
   const scratchWrapRef = useRef(null);
-  const isDrawingRef = useRef(false);
-  const lastCheckRef = useRef(0);
-  const lastPointRef = useRef(null);
   const [scratchDone, setScratchDone] = useState(false);
   const [scratchPercent, setScratchPercent] = useState(0);
 
@@ -138,7 +137,7 @@ export default function FinalOptimizedSurprisePage() {
   const rafRef = useRef(null);
   const fwTimerRef = useRef(null);
 
-  // Keep page hidden from search engines
+  // Hidden from search engines
   useEffect(() => {
     const meta = document.createElement("meta");
     meta.name = "robots";
@@ -149,9 +148,29 @@ export default function FinalOptimizedSurprisePage() {
     };
   }, []);
 
-  // Romantic music loop
+  // Auto-unlock audio on the very first touch/click anywhere on screen
   useEffect(() => {
-    if (!musicPlaying) {
+    const unlockAudio = () => {
+      if (userMuted) return;
+      getAudioCtx();
+      setMusicPlaying(true);
+      window.removeEventListener("touchstart", unlockAudio);
+      window.removeEventListener("pointerdown", unlockAudio);
+      window.removeEventListener("click", unlockAudio);
+    };
+    window.addEventListener("touchstart", unlockAudio, { passive: true });
+    window.addEventListener("pointerdown", unlockAudio, { passive: true });
+    window.addEventListener("click", unlockAudio, { passive: true });
+    return () => {
+      window.removeEventListener("touchstart", unlockAudio);
+      window.removeEventListener("pointerdown", unlockAudio);
+      window.removeEventListener("click", unlockAudio);
+    };
+  }, [userMuted]);
+
+  // Music loop
+  useEffect(() => {
+    if (!musicPlaying || userMuted) {
       if (musicTimerRef.current) clearInterval(musicTimerRef.current);
       return;
     }
@@ -172,15 +191,19 @@ export default function FinalOptimizedSurprisePage() {
     return () => {
       if (musicTimerRef.current) clearInterval(musicTimerRef.current);
     };
-  }, [musicPlaying, trackIndex]);
+  }, [musicPlaying, userMuted, trackIndex]);
 
-  const playChord = useCallback((notes = [523.25, 659.25, 783.99]) => {
-    notes.forEach((n, i) => {
-      setTimeout(() => playPianoNote(n, 1.4, 0.038), i * 100);
-    });
-  }, []);
+  const playChord = useCallback(
+    (notes = [523.25, 659.25, 783.99]) => {
+      if (userMuted) return;
+      notes.forEach((n, i) => {
+        setTimeout(() => playPianoNote(n, 1.4, 0.038), i * 100);
+      });
+    },
+    [userMuted]
+  );
 
-  // Lightweight particle burst (capped for mobile smoothness)
+  // Lightweight particle burst
   const spawnBurst = useCallback((x, y, count = 20) => {
     if (particlesRef.current.length > 90) return;
     const colors = ["#ff4d8d", "#ff7aa2", "#ffb3c6", "#ffe0e9", "#fde68a"];
@@ -215,7 +238,7 @@ export default function FinalOptimizedSurprisePage() {
     ctx.restore();
   };
 
-  // Optimized 60fps canvas (no shadowBlur lag)
+  // Optimized 60fps background canvas
   useEffect(() => {
     const canvas = bgCanvasRef.current;
     if (!canvas) return;
@@ -329,21 +352,27 @@ export default function FinalOptimizedSurprisePage() {
     };
   }, []);
 
-  // Init scratch card foil cleanly after layout mounts
+  // NATIVE, 100% SMOOTH SCRATCH CARD ENGINE (no scroll conflict on iOS/Android)
   useEffect(() => {
     if (stage !== "scratch" || scratchDone) return;
-    const init = () => {
-      const canvas = scratchCanvasRef.current;
-      const wrap = scratchWrapRef.current;
-      if (!canvas || !wrap) return;
+    const canvas = scratchCanvasRef.current;
+    const wrap = scratchWrapRef.current;
+    if (!canvas || !wrap) return;
+
+    const ctx = canvas.getContext("2d");
+    let isDown = false;
+    let lastX = null;
+    let lastY = null;
+    let lastCheck = 0;
+
+    const paintFoil = () => {
       const rect = wrap.getBoundingClientRect();
       const w = Math.max(260, Math.round(rect.width));
       const h = Math.max(160, Math.round(rect.height));
       canvas.width = w;
       canvas.height = h;
-      const ctx = canvas.getContext("2d");
-      ctx.globalCompositeOperation = "source-over";
 
+      ctx.globalCompositeOperation = "source-over";
       const grad = ctx.createLinearGradient(0, 0, w, h);
       grad.addColorStop(0, "#e11d48");
       grad.addColorStop(0.5, "#f472b6");
@@ -369,84 +398,101 @@ export default function FinalOptimizedSurprisePage() {
       ctx.textAlign = "center";
       ctx.fillText("Scratch here with your finger ✨", w / 2, h / 2 + 5);
     };
-    const timer = setTimeout(init, 60);
-    return () => clearTimeout(timer);
-  }, [stage, scratchDone]);
 
-  const checkScratchProgress = () => {
-    const now = Date.now();
-    if (now - lastCheckRef.current < 180) return;
-    lastCheckRef.current = now;
+    const timer = setTimeout(paintFoil, 80);
 
-    const canvas = scratchCanvasRef.current;
-    if (!canvas || scratchDone) return;
-    const ctx = canvas.getContext("2d");
-    const { width, height } = canvas;
-    if (!width || !height) return;
+    const getPos = (e) => {
+      const rect = canvas.getBoundingClientRect();
+      const pt = e.touches && e.touches[0] ? e.touches[0] : e;
+      return {
+        x: ((pt.clientX - rect.left) / rect.width) * canvas.width,
+        y: ((pt.clientY - rect.top) / rect.height) * canvas.height,
+      };
+    };
 
-    const img = ctx.getImageData(0, 0, width, height).data;
-    let cleared = 0;
-    let samples = 0;
-    for (let i = 3; i < img.length; i += 64) {
-      samples++;
-      if (img[i] === 0) cleared++;
-    }
-    const pct = Math.min(100, Math.round((cleared / samples) * 100));
-    setScratchPercent(pct);
+    const checkPct = () => {
+      const now = Date.now();
+      if (now - lastCheck < 160) return;
+      lastCheck = now;
+      try {
+        const img = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+        let cleared = 0;
+        let total = 0;
+        for (let i = 3; i < img.length; i += 64) {
+          total++;
+          if (img[i] === 0) cleared++;
+        }
+        const pct = Math.min(100, Math.round((cleared / total) * 100));
+        setScratchPercent(pct);
+        if (pct >= 30) {
+          setScratchDone(true);
+          playChord([523.25, 659.25, 783.99, 1046.5]);
+          spawnBurst(window.innerWidth / 2, window.innerHeight / 2, 30);
+        }
+      } catch {
+        // ignore read errors
+      }
+    };
 
-    if (pct >= 32) {
-      setScratchDone(true);
-      playChord([523.25, 659.25, 783.99, 1046.5]);
-      spawnBurst(window.innerWidth / 2, window.innerHeight / 2, 30);
-    }
-  };
+    const scratch = (e) => {
+      if (!isDown) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const { x, y } = getPos(e);
 
-  const eraseScratch = (clientX, clientY) => {
-    const canvas = scratchCanvasRef.current;
-    if (!canvas || scratchDone) return;
-    const rect = canvas.getBoundingClientRect();
-    const x = ((clientX - rect.left) / rect.width) * canvas.width;
-    const y = ((clientY - rect.top) / rect.height) * canvas.height;
-    const ctx = canvas.getContext("2d");
+      ctx.globalCompositeOperation = "destination-out";
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = 48;
 
-    ctx.globalCompositeOperation = "destination-out";
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-    ctx.lineWidth = 46;
+      if (lastX !== null && lastY !== null) {
+        ctx.beginPath();
+        ctx.moveTo(lastX, lastY);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(x, y, 25, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      lastX = x;
+      lastY = y;
+      checkPct();
+    };
 
-    if (lastPointRef.current) {
-      ctx.beginPath();
-      ctx.moveTo(lastPointRef.current.x, lastPointRef.current.y);
-      ctx.lineTo(x, y);
-      ctx.stroke();
-    } else {
-      ctx.beginPath();
-      ctx.arc(x, y, 24, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    lastPointRef.current = { x, y };
-    checkScratchProgress();
-  };
+    const onStart = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      isDown = true;
+      const { x, y } = getPos(e);
+      lastX = x;
+      lastY = y;
+      scratch(e);
+    };
 
-  const handleScratchStart = (e) => {
-    e.stopPropagation();
-    isDrawingRef.current = true;
-    lastPointRef.current = null;
-    const pt = e.touches ? e.touches[0] : e;
-    eraseScratch(pt.clientX, pt.clientY);
-  };
+    const onEnd = () => {
+      isDown = false;
+      lastX = null;
+      lastY = null;
+    };
 
-  const handleScratchMove = (e) => {
-    if (!isDrawingRef.current) return;
-    e.stopPropagation();
-    const pt = e.touches ? e.touches[0] : e;
-    eraseScratch(pt.clientX, pt.clientY);
-  };
+    canvas.addEventListener("touchstart", onStart, { passive: false });
+    canvas.addEventListener("touchmove", scratch, { passive: false });
+    canvas.addEventListener("touchend", onEnd);
+    canvas.addEventListener("mousedown", onStart);
+    canvas.addEventListener("mousemove", scratch);
+    window.addEventListener("mouseup", onEnd);
 
-  const handleScratchEnd = () => {
-    isDrawingRef.current = false;
-    lastPointRef.current = null;
-  };
+    return () => {
+      clearTimeout(timer);
+      canvas.removeEventListener("touchstart", onStart);
+      canvas.removeEventListener("touchmove", scratch);
+      canvas.removeEventListener("touchend", onEnd);
+      canvas.removeEventListener("mousedown", onStart);
+      canvas.removeEventListener("mousemove", scratch);
+      window.removeEventListener("mouseup", onEnd);
+    };
+  }, [stage, scratchDone, playChord, spawnBurst]);
 
   // Auto fireworks on finale
   useEffect(() => {
@@ -472,7 +518,10 @@ export default function FinalOptimizedSurprisePage() {
     e.stopPropagation();
     if (opening) return;
     setOpening(true);
-    setMusicPlaying(true);
+    if (!userMuted) {
+      getAudioCtx();
+      setMusicPlaying(true);
+    }
     playChord([440, 554.37, 659.25]);
     spawnBurst(window.innerWidth / 2, window.innerHeight / 2, 32);
     setTimeout(() => setStage("catch"), 620);
@@ -482,7 +531,7 @@ export default function FinalOptimizedSurprisePage() {
     e.stopPropagation();
     if (caught[idx]) return;
     const notes = [523.25, 659.25, 783.99];
-    playPianoNote(notes[idx], 1.2, 0.055);
+    if (!userMuted) playPianoNote(notes[idx], 1.2, 0.055);
     const rect = e.currentTarget.getBoundingClientRect();
     spawnBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, 20);
 
@@ -523,7 +572,7 @@ export default function FinalOptimizedSurprisePage() {
       }
       className="relative min-h-[100dvh] w-full overflow-x-hidden bg-[#140209] text-rose-50 flex items-center justify-center px-4 py-10"
     >
-      {/* Lightweight Static Velvet Gradient (instant mobile paint) */}
+      {/* Lightweight Static Velvet Gradient */}
       <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_18%_18%,rgba(236,72,153,0.34),transparent_48%),radial-gradient(circle_at_82%_78%,rgba(244,63,94,0.36),transparent_52%),radial-gradient(circle_at_50%_50%,rgba(88,12,42,0.88),#140209_88%)] z-0" />
 
       {/* Fast 60FPS Canvas */}
@@ -539,7 +588,9 @@ export default function FinalOptimizedSurprisePage() {
           onClick={(e) => {
             e.stopPropagation();
             setTrackIndex((i) => (i + 1) % TRACKS.length);
-            if (!musicPlaying) setMusicPlaying(true);
+            setUserMuted(false);
+            setMusicPlaying(true);
+            getAudioCtx();
           }}
           className="touch-manipulation flex items-center gap-1.5 rounded-full border border-pink-200/30 bg-white/10 backdrop-blur-md px-3 py-1.5 text-[11px] text-pink-100 active:scale-95 transition cursor-pointer"
         >
@@ -551,12 +602,19 @@ export default function FinalOptimizedSurprisePage() {
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            setMusicPlaying((m) => !m);
+            setUserMuted((prev) => {
+              const next = !prev;
+              if (!next) {
+                getAudioCtx();
+                setMusicPlaying(true);
+              }
+              return next;
+            });
           }}
           aria-label="Toggle music"
           className="touch-manipulation flex h-8 w-8 items-center justify-center rounded-full border border-pink-200/30 bg-white/10 backdrop-blur-md text-pink-100 active:scale-95 transition cursor-pointer"
         >
-          {musicPlaying ? (
+          {!userMuted ? (
             <Volume2 className="h-3.5 w-3.5" />
           ) : (
             <VolumeX className="h-3.5 w-3.5" />
@@ -578,7 +636,7 @@ export default function FinalOptimizedSurprisePage() {
               className="relative overflow-hidden rounded-[2.2rem] border border-pink-200/30 bg-white/[0.09] backdrop-blur-xl p-8 md:p-11 text-center shadow-2xl"
             >
               <p className="text-[11px] uppercase tracking-[0.3em] text-pink-200/90 mb-7">
-                Turn Sound On · For Lisha
+                For Lisha
               </p>
 
               <div className="relative mx-auto mb-8 w-60 h-40 flex items-center justify-center">
@@ -592,7 +650,7 @@ export default function FinalOptimizedSurprisePage() {
                   >
                     <Sparkles className="h-4 w-4 mb-1 text-rose-500" />
                     <span className="text-[11px] font-semibold">
-                      Tap to play music & open
+                      Tap to open
                     </span>
                   </motion.div>
 
@@ -619,8 +677,7 @@ export default function FinalOptimizedSurprisePage() {
                 Hey Lisha
               </h1>
               <p className="text-sm text-pink-100/85 max-w-xs mx-auto mb-8 leading-relaxed">
-                Tap below to start the soft piano tune and open this little
-                interactive surprise.
+                Tap below to open this little interactive surprise.
               </p>
 
               <button
@@ -696,7 +753,7 @@ export default function FinalOptimizedSurprisePage() {
             </motion.div>
           )}
 
-          {/* STAGE 3: MOBILE-FIXED SCRATCH CARD */}
+          {/* STAGE 3: NATIVE SMOOTH SCRATCH CARD */}
           {stage === "scratch" && (
             <motion.div
               key="scratch"
@@ -717,7 +774,7 @@ export default function FinalOptimizedSurprisePage() {
                 ref={scratchWrapRef}
                 className="relative mx-auto w-full max-w-sm h-44 rounded-2xl overflow-hidden border border-pink-200/40 bg-gradient-to-br from-rose-950/90 via-pink-900/70 to-rose-950/90 flex items-center justify-center p-5 select-none"
               >
-                <div className="text-center">
+                <div className="text-center pointer-events-none">
                   <Heart
                     className="h-6 w-6 text-pink-300 mx-auto mb-2"
                     fill="currentColor"
@@ -731,13 +788,6 @@ export default function FinalOptimizedSurprisePage() {
                 {!scratchDone && (
                   <canvas
                     ref={scratchCanvasRef}
-                    onMouseDown={handleScratchStart}
-                    onMouseMove={handleScratchMove}
-                    onMouseUp={handleScratchEnd}
-                    onMouseLeave={handleScratchEnd}
-                    onTouchStart={handleScratchStart}
-                    onTouchMove={handleScratchMove}
-                    onTouchEnd={handleScratchEnd}
                     style={{ touchAction: "none" }}
                     className="absolute inset-0 z-30 h-full w-full cursor-crosshair"
                   />
@@ -904,7 +954,9 @@ export default function FinalOptimizedSurprisePage() {
                 onClick={(e) => {
                   e.stopPropagation();
                   setHeartCount((c) => c + 1);
-                  playPianoNote(523.25 + (heartCount % 5) * 90, 1.2, 0.055);
+                  if (!userMuted) {
+                    playPianoNote(523.25 + (heartCount % 5) * 90, 1.2, 0.055);
+                  }
                   const rect = e.currentTarget.getBoundingClientRect();
                   spawnBurst(
                     rect.left + rect.width / 2,
