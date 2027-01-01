@@ -56,6 +56,8 @@ const TRACKS = [
   },
 ];
 
+const TOTAL_TILES = 36;
+
 function getAudioCtx() {
   if (typeof window === "undefined") return null;
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -120,11 +122,12 @@ export default function FinalSurprisePage() {
 
   const [caught, setCaught] = useState([false, false, false]);
 
-  // Scratch card refs
-  const scratchCanvasRef = useRef(null);
-  const scratchWrapRef = useRef(null);
+  // Pure CSS Scratch Tiles (100% reliable on iPhone/Android/PC)
+  const [scratchedTiles, setScratchedTiles] = useState([]);
   const [scratchDone, setScratchDone] = useState(false);
-  const [scratchPercent, setScratchPercent] = useState(0);
+  const scratchPercent = scratchDone
+    ? 100
+    : Math.min(100, Math.round((scratchedTiles.length / TOTAL_TILES) * 100));
 
   const [visibleLines, setVisibleLines] = useState(1);
   const [heartCount, setHeartCount] = useState(0);
@@ -352,147 +355,20 @@ export default function FinalSurprisePage() {
     };
   }, []);
 
-  // NATIVE, 100% SMOOTH SCRATCH CARD ENGINE (no scroll conflict on iOS/Android)
-  useEffect(() => {
-    if (stage !== "scratch" || scratchDone) return;
-    const canvas = scratchCanvasRef.current;
-    const wrap = scratchWrapRef.current;
-    if (!canvas || !wrap) return;
-
-    const ctx = canvas.getContext("2d");
-    let isDown = false;
-    let lastX = null;
-    let lastY = null;
-    let lastCheck = 0;
-
-    const paintFoil = () => {
-      const rect = wrap.getBoundingClientRect();
-      const w = Math.max(260, Math.round(rect.width));
-      const h = Math.max(160, Math.round(rect.height));
-      canvas.width = w;
-      canvas.height = h;
-
-      ctx.globalCompositeOperation = "source-over";
-      const grad = ctx.createLinearGradient(0, 0, w, h);
-      grad.addColorStop(0, "#e11d48");
-      grad.addColorStop(0.5, "#f472b6");
-      grad.addColorStop(1, "#be123c");
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, w, h);
-
-      ctx.fillStyle = "rgba(255,255,255,0.28)";
-      for (let i = 0; i < 30; i++) {
-        ctx.beginPath();
-        ctx.arc(
-          Math.random() * w,
-          Math.random() * h,
-          1.2 + Math.random() * 2,
-          0,
-          Math.PI * 2
-        );
-        ctx.fill();
+  // CSS Tile scratch handler
+  const scratchTile = (index) => {
+    if (scratchDone) return;
+    setScratchedTiles((prev) => {
+      if (prev.includes(index)) return prev;
+      const next = [...prev, index];
+      if (next.length >= Math.floor(TOTAL_TILES * 0.45)) {
+        setScratchDone(true);
+        playChord([523.25, 659.25, 783.99, 1046.5]);
+        spawnBurst(window.innerWidth / 2, window.innerHeight / 2, 30);
       }
-
-      ctx.fillStyle = "#ffffff";
-      ctx.font = "600 15px system-ui, -apple-system, sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("Scratch here with your finger ✨", w / 2, h / 2 + 5);
-    };
-
-    const timer = setTimeout(paintFoil, 80);
-
-    const getPos = (e) => {
-      const rect = canvas.getBoundingClientRect();
-      const pt = e.touches && e.touches[0] ? e.touches[0] : e;
-      return {
-        x: ((pt.clientX - rect.left) / rect.width) * canvas.width,
-        y: ((pt.clientY - rect.top) / rect.height) * canvas.height,
-      };
-    };
-
-    const checkPct = () => {
-      const now = Date.now();
-      if (now - lastCheck < 160) return;
-      lastCheck = now;
-      try {
-        const img = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-        let cleared = 0;
-        let total = 0;
-        for (let i = 3; i < img.length; i += 64) {
-          total++;
-          if (img[i] === 0) cleared++;
-        }
-        const pct = Math.min(100, Math.round((cleared / total) * 100));
-        setScratchPercent(pct);
-        if (pct >= 30) {
-          setScratchDone(true);
-          playChord([523.25, 659.25, 783.99, 1046.5]);
-          spawnBurst(window.innerWidth / 2, window.innerHeight / 2, 30);
-        }
-      } catch {
-        // ignore read errors
-      }
-    };
-
-    const scratch = (e) => {
-      if (!isDown) return;
-      e.preventDefault();
-      e.stopPropagation();
-      const { x, y } = getPos(e);
-
-      ctx.globalCompositeOperation = "destination-out";
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
-      ctx.lineWidth = 48;
-
-      if (lastX !== null && lastY !== null) {
-        ctx.beginPath();
-        ctx.moveTo(lastX, lastY);
-        ctx.lineTo(x, y);
-        ctx.stroke();
-      } else {
-        ctx.beginPath();
-        ctx.arc(x, y, 25, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      lastX = x;
-      lastY = y;
-      checkPct();
-    };
-
-    const onStart = (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      isDown = true;
-      const { x, y } = getPos(e);
-      lastX = x;
-      lastY = y;
-      scratch(e);
-    };
-
-    const onEnd = () => {
-      isDown = false;
-      lastX = null;
-      lastY = null;
-    };
-
-    canvas.addEventListener("touchstart", onStart, { passive: false });
-    canvas.addEventListener("touchmove", scratch, { passive: false });
-    canvas.addEventListener("touchend", onEnd);
-    canvas.addEventListener("mousedown", onStart);
-    canvas.addEventListener("mousemove", scratch);
-    window.addEventListener("mouseup", onEnd);
-
-    return () => {
-      clearTimeout(timer);
-      canvas.removeEventListener("touchstart", onStart);
-      canvas.removeEventListener("touchmove", scratch);
-      canvas.removeEventListener("touchend", onEnd);
-      canvas.removeEventListener("mousedown", onStart);
-      canvas.removeEventListener("mousemove", scratch);
-      window.removeEventListener("mouseup", onEnd);
-    };
-  }, [stage, scratchDone, playChord, spawnBurst]);
+      return next;
+    });
+  };
 
   // Auto fireworks on finale
   useEffect(() => {
@@ -554,7 +430,7 @@ export default function FinalSurprisePage() {
     setOpening(false);
     setCaught([false, false, false]);
     setScratchDone(false);
-    setScratchPercent(0);
+    setScratchedTiles([]);
     setVisibleLines(1);
     setHeartCount(0);
   };
@@ -753,7 +629,7 @@ export default function FinalSurprisePage() {
             </motion.div>
           )}
 
-          {/* STAGE 3: NATIVE SMOOTH SCRATCH CARD */}
+          {/* STAGE 3: BULLETPROOF CSS SCRATCH GRID */}
           {stage === "scratch" && (
             <motion.div
               key="scratch"
@@ -770,10 +646,8 @@ export default function FinalSurprisePage() {
                 Reveal my promise
               </h2>
 
-              <div
-                ref={scratchWrapRef}
-                className="relative mx-auto w-full max-w-sm h-44 rounded-2xl overflow-hidden border border-pink-200/40 bg-gradient-to-br from-rose-950/90 via-pink-900/70 to-rose-950/90 flex items-center justify-center p-5 select-none"
-              >
+              <div className="relative mx-auto w-full max-w-sm h-44 rounded-2xl overflow-hidden border border-pink-200/40 bg-gradient-to-br from-rose-950/95 via-pink-900/80 to-rose-950/95 flex items-center justify-center p-5 select-none">
+                {/* Hidden Promise Underneath */}
                 <div className="text-center pointer-events-none">
                   <Heart
                     className="h-6 w-6 text-pink-300 mx-auto mb-2"
@@ -785,12 +659,48 @@ export default function FinalSurprisePage() {
                   </p>
                 </div>
 
+                {/* Solid Pink Scratch Overlay Grid */}
                 {!scratchDone && (
-                  <canvas
-                    ref={scratchCanvasRef}
+                  <div
                     style={{ touchAction: "none" }}
-                    className="absolute inset-0 z-30 h-full w-full cursor-crosshair"
-                  />
+                    onTouchMove={(e) => {
+                      e.stopPropagation();
+                      const t = e.touches[0];
+                      const el = document.elementFromPoint(t.clientX, t.clientY);
+                      if (el && el.dataset && el.dataset.tile !== undefined) {
+                        scratchTile(Number(el.dataset.tile));
+                      }
+                    }}
+                    className="absolute inset-0 z-30 grid grid-cols-6 grid-rows-6"
+                  >
+                    {Array.from({ length: TOTAL_TILES }).map((_, idx) => {
+                      const cleared = scratchedTiles.includes(idx);
+                      return (
+                        <div
+                          key={idx}
+                          data-tile={idx}
+                          onMouseEnter={(e) => {
+                            if (e.buttons === 1) scratchTile(idx);
+                          }}
+                          onMouseDown={() => scratchTile(idx)}
+                          onTouchStart={(e) => {
+                            e.stopPropagation();
+                            scratchTile(idx);
+                          }}
+                          className={`transition-opacity duration-300 cursor-crosshair ${
+                            cleared
+                              ? "opacity-0 pointer-events-none"
+                              : "opacity-100 bg-gradient-to-br from-pink-500 via-rose-500 to-pink-600"
+                          }`}
+                        />
+                      );
+                    })}
+                    <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                      <span className="rounded-full bg-black/25 backdrop-blur-sm px-4 py-1.5 text-xs font-semibold text-white">
+                        Rub or tap here ✨
+                      </span>
+                    </div>
+                  </div>
                 )}
               </div>
 
