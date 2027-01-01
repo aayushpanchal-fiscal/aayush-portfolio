@@ -23,13 +23,11 @@ const LETTER_LINES = [
   "One small request from my side—please accept my Insta request as a friend I don't message you repeatedly.",
 ];
 
-// 3 Romantic Piano / Music-Box Melodies (pure Web Audio, no MP3 needed)
 const TRACKS = [
   {
     name: "Soft Rain",
     tempo: 560,
     notes: [
-      // Fmaj7 - Cmaj7 - Dm7 - Am7 gentle arpeggio
       261.63, 329.63, 392.0, 493.88, 523.25, 493.88, 392.0, 329.63,
       293.66, 349.23, 440.0, 523.25, 587.33, 523.25, 440.0, 349.23,
       220.0, 261.63, 329.63, 392.0, 440.0, 392.0, 329.63, 261.63,
@@ -70,21 +68,19 @@ function getAudioCtx() {
   return ctx;
 }
 
-// Soft romantic piano-like tone with warm overtone
-function playPianoNote(freq, duration = 1.6, volume = 0.045) {
+function playPianoNote(freq, duration = 1.5, volume = 0.042) {
   try {
     const ctx = getAudioCtx();
     if (!ctx) return;
-
     const now = ctx.currentTime;
     const osc1 = ctx.createOscillator();
     const osc2 = ctx.createOscillator();
     const gain = ctx.createGain();
+    const subGain = ctx.createGain();
     const filter = ctx.createBiquadFilter();
 
     osc1.type = "sine";
     osc1.frequency.setValueAtTime(freq, now);
-
     osc2.type = "triangle";
     osc2.frequency.setValueAtTime(freq * 2, now);
 
@@ -94,9 +90,7 @@ function playPianoNote(freq, duration = 1.6, volume = 0.045) {
     gain.gain.setValueAtTime(0.0001, now);
     gain.gain.linearRampToValueAtTime(volume, now + 0.035);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
-
-    const subGain = ctx.createGain();
-    subGain.gain.setValueAtTime(0.22, now);
+    subGain.gain.setValueAtTime(0.2, now);
 
     osc1.connect(filter);
     osc2.connect(subGain);
@@ -113,30 +107,30 @@ function playPianoNote(freq, duration = 1.6, volume = 0.045) {
   }
 }
 
-export default function RomanticSurprisePage() {
+export default function FinalOptimizedSurprisePage() {
   const [stage, setStage] = useState("envelope"); // envelope | catch | scratch | letter | finale
   const [opening, setOpening] = useState(false);
 
-  // Music player state
   const [musicPlaying, setMusicPlaying] = useState(false);
   const [trackIndex, setTrackIndex] = useState(0);
   const noteStepRef = useRef(0);
   const musicTimerRef = useRef(null);
 
-  // Catch game
   const [caught, setCaught] = useState([false, false, false]);
 
-  // Scratch card
+  // Scratch card refs
   const scratchCanvasRef = useRef(null);
+  const scratchWrapRef = useRef(null);
   const isDrawingRef = useRef(false);
+  const lastCheckRef = useRef(0);
+  const lastPointRef = useRef(null);
   const [scratchDone, setScratchDone] = useState(false);
   const [scratchPercent, setScratchPercent] = useState(0);
 
-  // Letter & Finale
   const [visibleLines, setVisibleLines] = useState(1);
   const [heartCount, setHeartCount] = useState(0);
 
-  // Background Canvas
+  // Background canvas refs
   const bgCanvasRef = useRef(null);
   const particlesRef = useRef([]);
   const ambientRef = useRef([]);
@@ -144,7 +138,7 @@ export default function RomanticSurprisePage() {
   const rafRef = useRef(null);
   const fwTimerRef = useRef(null);
 
-  // Keep page hidden from Google Search
+  // Keep page hidden from search engines
   useEffect(() => {
     const meta = document.createElement("meta");
     meta.name = "robots";
@@ -155,22 +149,20 @@ export default function RomanticSurprisePage() {
     };
   }, []);
 
-  // Romantic Background Music Loop
+  // Romantic music loop
   useEffect(() => {
     if (!musicPlaying) {
       if (musicTimerRef.current) clearInterval(musicTimerRef.current);
       return;
     }
-
     const track = TRACKS[trackIndex];
     noteStepRef.current = 0;
 
     const tick = () => {
       const freq = track.notes[noteStepRef.current % track.notes.length];
-      playPianoNote(freq, track.tempo / 1000 + 1.2, 0.042);
-      // Soft bass warmth every 4 notes
+      playPianoNote(freq, track.tempo / 1000 + 1.1, 0.04);
       if (noteStepRef.current % 4 === 0) {
-        playPianoNote(freq / 2, 2.4, 0.025);
+        playPianoNote(freq / 2, 2.2, 0.022);
       }
       noteStepRef.current += 1;
     };
@@ -182,38 +174,29 @@ export default function RomanticSurprisePage() {
     };
   }, [musicPlaying, trackIndex]);
 
-  const playChord = useCallback(
-    (notes = [523.25, 659.25, 783.99]) => {
-      notes.forEach((n, i) => {
-        setTimeout(() => playPianoNote(n, 1.5, 0.04), i * 100);
-      });
-    },
-    []
-  );
+  const playChord = useCallback((notes = [523.25, 659.25, 783.99]) => {
+    notes.forEach((n, i) => {
+      setTimeout(() => playPianoNote(n, 1.4, 0.038), i * 100);
+    });
+  }, []);
 
-  // Particle burst
-  const spawnBurst = useCallback((x, y, count = 26) => {
-    const colors = [
-      "#ff4d8d",
-      "#ff7aa2",
-      "#ffb3c6",
-      "#ffe0e9",
-      "#fb7185",
-      "#fde68a",
-    ];
+  // Lightweight particle burst (capped for mobile smoothness)
+  const spawnBurst = useCallback((x, y, count = 20) => {
+    if (particlesRef.current.length > 90) return;
+    const colors = ["#ff4d8d", "#ff7aa2", "#ffb3c6", "#ffe0e9", "#fde68a"];
     for (let i = 0; i < count; i++) {
-      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
-      const speed = 1.6 + Math.random() * 5.8;
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const speed = 1.6 + Math.random() * 5;
       particlesRef.current.push({
         x,
         y,
         vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 0.9,
-        size: 3 + Math.random() * 5.5,
+        vy: Math.sin(angle) * speed - 0.8,
+        size: 3 + Math.random() * 4.5,
         life: 1,
-        decay: 0.01 + Math.random() * 0.015,
+        decay: 0.015 + Math.random() * 0.015,
         color: colors[Math.floor(Math.random() * colors.length)],
-        isHeart: Math.random() > 0.36,
+        isHeart: Math.random() > 0.4,
       });
     }
   }, []);
@@ -232,11 +215,11 @@ export default function RomanticSurprisePage() {
     ctx.restore();
   };
 
-  // 60FPS Background Canvas: Bokeh + Floating Hearts + Shooting Stars + Trails
+  // Optimized 60fps canvas (no shadowBlur lag)
   useEffect(() => {
     const canvas = bgCanvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d", { alpha: true });
 
     const resize = () => {
       canvas.width = window.innerWidth;
@@ -245,81 +228,66 @@ export default function RomanticSurprisePage() {
     resize();
     window.addEventListener("resize", resize);
 
-    ambientRef.current = Array.from({ length: 50 }, () => ({
+    ambientRef.current = Array.from({ length: 24 }, () => ({
       x: Math.random() * window.innerWidth,
       y: Math.random() * window.innerHeight,
-      vy: -0.2 - Math.random() * 0.6,
-      vx: (Math.random() - 0.5) * 0.3,
-      size: 2 + Math.random() * 4.8,
-      alpha: 0.12 + Math.random() * 0.42,
-      isHeart: Math.random() > 0.6,
+      vy: -0.25 - Math.random() * 0.5,
+      vx: (Math.random() - 0.5) * 0.25,
+      size: 2.5 + Math.random() * 4,
+      alpha: 0.16 + Math.random() * 0.38,
+      isHeart: Math.random() > 0.55,
       color: Math.random() > 0.5 ? "#ff8fab" : "#ffb3c6",
       wobble: Math.random() * Math.PI * 2,
     }));
 
-    const spawnShootingStar = () => {
-      starsRef.current.push({
-        x: Math.random() * window.innerWidth * 0.7,
-        y: Math.random() * window.innerHeight * 0.35,
-        vx: 7 + Math.random() * 4,
-        vy: 3 + Math.random() * 2.5,
-        life: 1,
-      });
-    };
-    const starInterval = setInterval(spawnShootingStar, 3200);
+    const starInterval = setInterval(() => {
+      if (starsRef.current.length < 2) {
+        starsRef.current.push({
+          x: Math.random() * window.innerWidth * 0.7,
+          y: Math.random() * window.innerHeight * 0.35,
+          vx: 7 + Math.random() * 3,
+          vy: 3 + Math.random() * 2,
+          life: 1,
+        });
+      }
+    }, 3600);
 
     const animate = () => {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-      // Ambient drifting bokeh & hearts
       for (const p of ambientRef.current) {
         p.wobble += 0.015;
-        p.x += p.vx + Math.sin(p.wobble) * 0.25;
+        p.x += p.vx + Math.sin(p.wobble) * 0.2;
         p.y += p.vy;
-        if (p.y < -24) {
-          p.y = canvas.height + 24;
+        if (p.y < -20) {
+          p.y = canvas.height + 20;
           p.x = Math.random() * canvas.width;
         }
-        if (p.x < -24) p.x = canvas.width + 24;
-        if (p.x > canvas.width + 24) p.x = -24;
-
         if (p.isHeart) {
-          drawHeart(ctx, p.x, p.y, p.size * 1.45, p.color, p.alpha);
+          drawHeart(ctx, p.x, p.y, p.size * 1.4, p.color, p.alpha);
         } else {
-          ctx.save();
           ctx.globalAlpha = p.alpha;
           ctx.fillStyle = p.color;
-          ctx.shadowBlur = 8;
-          ctx.shadowColor = p.color;
           ctx.beginPath();
-          ctx.arc(p.x, p.y, p.size * 0.6, 0, Math.PI * 2);
+          ctx.arc(p.x, p.y, p.size * 0.55, 0, Math.PI * 2);
           ctx.fill();
-          ctx.restore();
         }
       }
+      ctx.globalAlpha = 1;
 
-      // Shooting stars
       const activeStars = [];
       for (const s of starsRef.current) {
         s.x += s.vx;
         s.y += s.vy;
-        s.life -= 0.02;
+        s.life -= 0.025;
         if (s.life > 0) {
           ctx.save();
           ctx.globalAlpha = s.life * 0.75;
-          const grad = ctx.createLinearGradient(
-            s.x,
-            s.y,
-            s.x - s.vx * 8,
-            s.y - s.vy * 8
-          );
-          grad.addColorStop(0, "#ffe4ec");
-          grad.addColorStop(1, "rgba(255,228,236,0)");
-          ctx.strokeStyle = grad;
+          ctx.strokeStyle = "#ffe4ec";
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.moveTo(s.x, s.y);
-          ctx.lineTo(s.x - s.vx * 8, s.y - s.vy * 8);
+          ctx.lineTo(s.x - s.vx * 6, s.y - s.vy * 6);
           ctx.stroke();
           ctx.restore();
           activeStars.push(s);
@@ -327,33 +295,29 @@ export default function RomanticSurprisePage() {
       }
       starsRef.current = activeStars;
 
-      // Burst / trail particles
       const alive = [];
       for (const b of particlesRef.current) {
         b.x += b.vx;
         b.y += b.vy;
-        b.vy += 0.08;
-        b.vx *= 0.985;
+        b.vy += 0.09;
+        b.vx *= 0.98;
         b.life -= b.decay;
-
         if (b.life > 0) {
           if (b.isHeart) {
-            drawHeart(ctx, b.x, b.y, b.size * 1.6, b.color, b.life);
+            drawHeart(ctx, b.x, b.y, b.size * 1.5, b.color, b.life);
           } else {
-            ctx.save();
             ctx.globalAlpha = b.life;
             ctx.fillStyle = b.color;
-            ctx.shadowBlur = 12;
-            ctx.shadowColor = b.color;
             ctx.beginPath();
-            ctx.arc(b.x, b.y, b.size * 0.65, 0, Math.PI * 2);
+            ctx.arc(b.x, b.y, b.size * 0.6, 0, Math.PI * 2);
             ctx.fill();
-            ctx.restore();
           }
           alive.push(b);
         }
       }
+      ctx.globalAlpha = 1;
       particlesRef.current = alive;
+
       rafRef.current = requestAnimationFrame(animate);
     };
 
@@ -365,130 +329,162 @@ export default function RomanticSurprisePage() {
     };
   }, []);
 
-  // Setup Scratch Foil
+  // Init scratch card foil cleanly after layout mounts
   useEffect(() => {
-    if (stage !== "scratch") return;
-    const canvas = scratchCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
+    if (stage !== "scratch" || scratchDone) return;
+    const init = () => {
+      const canvas = scratchCanvasRef.current;
+      const wrap = scratchWrapRef.current;
+      if (!canvas || !wrap) return;
+      const rect = wrap.getBoundingClientRect();
+      const w = Math.max(260, Math.round(rect.width));
+      const h = Math.max(160, Math.round(rect.height));
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.globalCompositeOperation = "source-over";
 
-    const w = canvas.offsetWidth || 320;
-    const h = canvas.offsetHeight || 176;
-    canvas.width = w;
-    canvas.height = h;
+      const grad = ctx.createLinearGradient(0, 0, w, h);
+      grad.addColorStop(0, "#e11d48");
+      grad.addColorStop(0.5, "#f472b6");
+      grad.addColorStop(1, "#be123c");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
 
-    const grad = ctx.createLinearGradient(0, 0, w, h);
-    grad.addColorStop(0, "#e11d48");
-    grad.addColorStop(0.35, "#f472b6");
-    grad.addColorStop(0.7, "#fda4af");
-    grad.addColorStop(1, "#be123c");
-    ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "rgba(255,255,255,0.28)";
+      for (let i = 0; i < 30; i++) {
+        ctx.beginPath();
+        ctx.arc(
+          Math.random() * w,
+          Math.random() * h,
+          1.2 + Math.random() * 2,
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+      }
 
-    for (let i = 0; i < 55; i++) {
-      ctx.fillStyle = "rgba(255,255,255,0.35)";
-      ctx.beginPath();
-      ctx.arc(
-        Math.random() * w,
-        Math.random() * h,
-        1 + Math.random() * 2,
-        0,
-        Math.PI * 2
-      );
-      ctx.fill();
-    }
-
-    ctx.fillStyle = "rgba(255,255,255,0.96)";
-    ctx.font = "600 15px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("Scratch here with your finger ✨", w / 2, h / 2 + 5);
-  }, [stage]);
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "600 15px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("Scratch here with your finger ✨", w / 2, h / 2 + 5);
+    };
+    const timer = setTimeout(init, 60);
+    return () => clearTimeout(timer);
+  }, [stage, scratchDone]);
 
   const checkScratchProgress = () => {
+    const now = Date.now();
+    if (now - lastCheckRef.current < 180) return;
+    lastCheckRef.current = now;
+
     const canvas = scratchCanvasRef.current;
     if (!canvas || scratchDone) return;
     const ctx = canvas.getContext("2d");
-    const img = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const { width, height } = canvas;
+    if (!width || !height) return;
+
+    const img = ctx.getImageData(0, 0, width, height).data;
     let cleared = 0;
-    const total = img.length / 4;
-    for (let i = 3; i < img.length; i += 16) {
+    let samples = 0;
+    for (let i = 3; i < img.length; i += 64) {
+      samples++;
       if (img[i] === 0) cleared++;
     }
-    const pct = Math.min(100, Math.round((cleared / (total / 4)) * 100));
+    const pct = Math.min(100, Math.round((cleared / samples) * 100));
     setScratchPercent(pct);
-    if (pct >= 40) {
+
+    if (pct >= 32) {
       setScratchDone(true);
       playChord([523.25, 659.25, 783.99, 1046.5]);
-      spawnBurst(window.innerWidth / 2, window.innerHeight / 2, 46);
+      spawnBurst(window.innerWidth / 2, window.innerHeight / 2, 30);
     }
   };
 
-  const scratchAt = (clientX, clientY) => {
+  const eraseScratch = (clientX, clientY) => {
     const canvas = scratchCanvasRef.current;
     if (!canvas || scratchDone) return;
     const rect = canvas.getBoundingClientRect();
-    const x = clientX - rect.left;
-    const y = clientY - rect.top;
+    const x = ((clientX - rect.left) / rect.width) * canvas.width;
+    const y = ((clientY - rect.top) / rect.height) * canvas.height;
     const ctx = canvas.getContext("2d");
+
     ctx.globalCompositeOperation = "destination-out";
-    ctx.beginPath();
-    ctx.arc(x, y, 23, 0, Math.PI * 2);
-    ctx.fill();
-    spawnBurst(clientX, clientY, 2);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 46;
+
+    if (lastPointRef.current) {
+      ctx.beginPath();
+      ctx.moveTo(lastPointRef.current.x, lastPointRef.current.y);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+    } else {
+      ctx.beginPath();
+      ctx.arc(x, y, 24, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    lastPointRef.current = { x, y };
     checkScratchProgress();
   };
 
-  // Auto fireworks in Finale
+  const handleScratchStart = (e) => {
+    e.stopPropagation();
+    isDrawingRef.current = true;
+    lastPointRef.current = null;
+    const pt = e.touches ? e.touches[0] : e;
+    eraseScratch(pt.clientX, pt.clientY);
+  };
+
+  const handleScratchMove = (e) => {
+    if (!isDrawingRef.current) return;
+    e.stopPropagation();
+    const pt = e.touches ? e.touches[0] : e;
+    eraseScratch(pt.clientX, pt.clientY);
+  };
+
+  const handleScratchEnd = () => {
+    isDrawingRef.current = false;
+    lastPointRef.current = null;
+  };
+
+  // Auto fireworks on finale
   useEffect(() => {
     if (stage !== "finale") return;
     const fire = () => {
-      const x = window.innerWidth * (0.15 + Math.random() * 0.7);
-      const y = window.innerHeight * (0.15 + Math.random() * 0.45);
-      spawnBurst(x, y, 28);
+      const x = window.innerWidth * (0.18 + Math.random() * 0.64);
+      const y = window.innerHeight * (0.18 + Math.random() * 0.4);
+      spawnBurst(x, y, 22);
     };
     fire();
-    fwTimerRef.current = setInterval(fire, 1250);
+    fwTimerRef.current = setInterval(fire, 1450);
     return () => clearInterval(fwTimerRef.current);
   }, [stage, spawnBurst]);
 
-  // Progressive letter lines
+  // Progressive letter reveal
   useEffect(() => {
     if (stage !== "letter" || visibleLines >= LETTER_LINES.length) return;
-    const t = setTimeout(() => setVisibleLines((v) => v + 1), 1150);
+    const t = setTimeout(() => setVisibleLines((v) => v + 1), 1050);
     return () => clearTimeout(t);
   }, [stage, visibleLines]);
-
-  const handleGlobalTap = (e) => {
-    spawnBurst(
-      e.clientX ?? window.innerWidth / 2,
-      e.clientY ?? window.innerHeight / 2,
-      9
-    );
-  };
-
-  const handleGlobalMove = (e) => {
-    if (e.buttons === 1 || e.pointerType === "touch") {
-      spawnBurst(e.clientX, e.clientY, 1);
-    }
-  };
 
   const handleOpenEnvelope = (e) => {
     e.stopPropagation();
     if (opening) return;
     setOpening(true);
-    setMusicPlaying(true); // Start romantic piano automatically on tap!
+    setMusicPlaying(true);
     playChord([440, 554.37, 659.25]);
-    spawnBurst(window.innerWidth / 2, window.innerHeight / 2, 48);
-    setTimeout(() => setStage("catch"), 720);
+    spawnBurst(window.innerWidth / 2, window.innerHeight / 2, 32);
+    setTimeout(() => setStage("catch"), 620);
   };
 
   const handleCatchHeart = (idx, e) => {
     e.stopPropagation();
     if (caught[idx]) return;
     const notes = [523.25, 659.25, 783.99];
-    playPianoNote(notes[idx], 1.3, 0.06);
+    playPianoNote(notes[idx], 1.2, 0.055);
     const rect = e.currentTarget.getBoundingClientRect();
-    spawnBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, 28);
+    spawnBurst(rect.left + rect.width / 2, rect.top + rect.height / 2, 20);
 
     setCaught((prev) => {
       const next = [...prev];
@@ -497,16 +493,10 @@ export default function RomanticSurprisePage() {
         setTimeout(() => {
           playChord([523.25, 659.25, 783.99, 1046.5]);
           setStage("scratch");
-        }, 650);
+        }, 550);
       }
       return next;
     });
-  };
-
-  const handleSwitchTrack = (e) => {
-    e.stopPropagation();
-    setTrackIndex((i) => (i + 1) % TRACKS.length);
-    if (!musicPlaying) setMusicPlaying(true);
   };
 
   const handleReplay = (e) => {
@@ -524,47 +514,34 @@ export default function RomanticSurprisePage() {
 
   return (
     <main
-      onClick={handleGlobalTap}
-      onPointerMove={handleGlobalMove}
-      className="relative min-h-[100dvh] w-full overflow-x-hidden bg-[#120208] text-rose-50 flex items-center justify-center px-4 py-10"
+      onClick={(e) =>
+        spawnBurst(
+          e.clientX ?? window.innerWidth / 2,
+          e.clientY ?? window.innerHeight / 2,
+          7
+        )
+      }
+      className="relative min-h-[100dvh] w-full overflow-x-hidden bg-[#140209] text-rose-50 flex items-center justify-center px-4 py-10"
     >
-      {/* Velvet Gradient Base */}
-      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(236,72,153,0.36),transparent_48%),radial-gradient(circle_at_80%_75%,rgba(244,63,94,0.36),transparent_50%),radial-gradient(circle_at_50%_50%,rgba(88,12,42,0.88),#120208_85%)] z-0" />
+      {/* Lightweight Static Velvet Gradient (instant mobile paint) */}
+      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_18%_18%,rgba(236,72,153,0.34),transparent_48%),radial-gradient(circle_at_82%_78%,rgba(244,63,94,0.36),transparent_52%),radial-gradient(circle_at_50%_50%,rgba(88,12,42,0.88),#140209_88%)] z-0" />
 
-      {/* Live Aurora Orbs */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        <motion.div
-          animate={{
-            x: [0, 55, -25, 0],
-            y: [0, -35, 30, 0],
-            scale: [1, 1.28, 1.05, 1],
-          }}
-          transition={{ duration: 13, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute -top-24 -left-24 h-80 w-80 md:h-[28rem] md:w-[28rem] rounded-full bg-pink-500/38 blur-[120px]"
-        />
-        <motion.div
-          animate={{
-            x: [0, -50, 25, 0],
-            y: [0, 42, -25, 0],
-            scale: [1, 1.32, 1.1, 1],
-          }}
-          transition={{ duration: 15, repeat: Infinity, ease: "easeInOut" }}
-          className="absolute -bottom-24 -right-24 h-80 w-80 md:h-[30rem] md:w-[30rem] rounded-full bg-rose-500/38 blur-[130px]"
-        />
-      </div>
-
-      {/* 60FPS Particle + Shooting Stars Canvas */}
+      {/* Fast 60FPS Canvas */}
       <canvas
         ref={bgCanvasRef}
         className="pointer-events-none fixed inset-0 z-10 h-full w-full"
       />
 
-      {/* Mini Romantic Music Player */}
+      {/* Mini Music Player */}
       <div className="fixed top-4 right-4 z-40 flex items-center gap-2">
         <button
           type="button"
-          onClick={handleSwitchTrack}
-          className="touch-manipulation flex items-center gap-1.5 rounded-full border border-pink-200/30 bg-white/10 backdrop-blur-md px-3 py-1.5 text-[11px] text-pink-100 hover:bg-white/15 active:scale-95 transition cursor-pointer"
+          onClick={(e) => {
+            e.stopPropagation();
+            setTrackIndex((i) => (i + 1) % TRACKS.length);
+            if (!musicPlaying) setMusicPlaying(true);
+          }}
+          className="touch-manipulation flex items-center gap-1.5 rounded-full border border-pink-200/30 bg-white/10 backdrop-blur-md px-3 py-1.5 text-[11px] text-pink-100 active:scale-95 transition cursor-pointer"
         >
           <Music className="h-3 w-3 text-pink-300" />
           <span>{TRACKS[trackIndex].name}</span>
@@ -577,7 +554,7 @@ export default function RomanticSurprisePage() {
             setMusicPlaying((m) => !m);
           }}
           aria-label="Toggle music"
-          className="touch-manipulation flex h-8 w-8 items-center justify-center rounded-full border border-pink-200/30 bg-white/10 backdrop-blur-md text-pink-100 hover:bg-white/15 active:scale-95 transition cursor-pointer"
+          className="touch-manipulation flex h-8 w-8 items-center justify-center rounded-full border border-pink-200/30 bg-white/10 backdrop-blur-md text-pink-100 active:scale-95 transition cursor-pointer"
         >
           {musicPlaying ? (
             <Volume2 className="h-3.5 w-3.5" />
@@ -587,43 +564,31 @@ export default function RomanticSurprisePage() {
         </button>
       </div>
 
-      {/* Main Stage Container */}
+      {/* Main Container */}
       <div className="relative z-20 w-full max-w-lg">
         <AnimatePresence mode="wait">
           {/* STAGE 1: ENVELOPE */}
           {stage === "envelope" && (
             <motion.div
               key="envelope"
-              initial={{ opacity: 0, scale: 0.9, y: 24 }}
+              initial={{ opacity: 0, scale: 0.94, y: 18 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.92, y: -24 }}
-              transition={{ duration: 0.55 }}
-              className="relative overflow-hidden rounded-[2.4rem] border border-pink-200/30 bg-white/[0.08] backdrop-blur-2xl p-8 md:p-11 text-center shadow-[0_30px_100px_rgba(244,63,94,0.4)]"
+              exit={{ opacity: 0, scale: 0.95, y: -18 }}
+              transition={{ duration: 0.45 }}
+              className="relative overflow-hidden rounded-[2.2rem] border border-pink-200/30 bg-white/[0.09] backdrop-blur-xl p-8 md:p-11 text-center shadow-2xl"
             >
-              <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-pink-200/80 to-transparent" />
-
-              <p className="text-[11px] uppercase tracking-[0.32em] text-pink-200/90 mb-7">
+              <p className="text-[11px] uppercase tracking-[0.3em] text-pink-200/90 mb-7">
                 Turn Sound On · For Lisha
               </p>
 
-              <div className="relative mx-auto mb-8 w-64 h-44 flex items-center justify-center">
-                <motion.div
-                  animate={{ scale: [0.9, 1.45], opacity: [0.5, 0] }}
-                  transition={{ duration: 2.2, repeat: Infinity }}
-                  className="pointer-events-none absolute h-32 w-32 rounded-full border border-pink-300/55"
-                />
-                <motion.div
-                  animate={{ scale: [0.9, 1.7], opacity: [0.35, 0] }}
-                  transition={{ duration: 2.2, delay: 0.8, repeat: Infinity }}
-                  className="pointer-events-none absolute h-32 w-32 rounded-full border border-rose-300/40"
-                />
-                <div className="relative w-60 h-40 rounded-2xl bg-gradient-to-br from-rose-500/45 via-pink-500/30 to-rose-900/60 border border-pink-200/40 shadow-[0_20px_50px_rgba(244,63,94,0.4)] overflow-hidden">
+              <div className="relative mx-auto mb-8 w-60 h-40 flex items-center justify-center">
+                <div className="relative w-60 h-40 rounded-2xl bg-gradient-to-br from-rose-500/45 via-pink-500/30 to-rose-900/60 border border-pink-200/40 shadow-xl overflow-hidden">
                   <motion.div
                     animate={
-                      opening ? { y: -42, opacity: 1 } : { y: 12, opacity: 0.9 }
+                      opening ? { y: -38, opacity: 1 } : { y: 12, opacity: 0.9 }
                     }
-                    transition={{ duration: 0.55 }}
-                    className="pointer-events-none mx-auto mt-6 w-48 h-24 rounded-xl bg-gradient-to-b from-rose-50 to-pink-100 shadow-lg flex flex-col items-center justify-center text-rose-600 px-3"
+                    transition={{ duration: 0.45 }}
+                    className="pointer-events-none mx-auto mt-6 w-48 h-24 rounded-xl bg-rose-50 shadow-md flex flex-col items-center justify-center text-rose-600 px-3"
                   >
                     <Sparkles className="h-4 w-4 mb-1 text-rose-500" />
                     <span className="text-[11px] font-semibold">
@@ -635,15 +600,15 @@ export default function RomanticSurprisePage() {
                     animate={
                       opening ? { y: -55, opacity: 0 } : { y: 0, opacity: 1 }
                     }
-                    transition={{ duration: 0.45 }}
-                    className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-pink-400/55 to-rose-600/45 border-b border-pink-100/40"
+                    transition={{ duration: 0.4 }}
+                    className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-pink-400/60 to-rose-600/45 border-b border-pink-100/40"
                   />
 
                   <button
                     type="button"
                     onClick={handleOpenEnvelope}
                     aria-label="Open envelope"
-                    className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 pointer-events-auto touch-manipulation flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-tr from-rose-600 via-pink-500 to-rose-300 border-2 border-pink-100/75 shadow-[0_0_38px_rgba(244,63,94,0.85)] active:scale-90 transition cursor-pointer"
+                    className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-30 touch-manipulation flex h-16 w-16 items-center justify-center rounded-full bg-gradient-to-tr from-rose-600 via-pink-500 to-rose-300 border-2 border-pink-100/80 shadow-lg active:scale-90 transition cursor-pointer"
                   >
                     <Heart className="h-7 w-7 text-white" fill="currentColor" />
                   </button>
@@ -661,7 +626,7 @@ export default function RomanticSurprisePage() {
               <button
                 type="button"
                 onClick={handleOpenEnvelope}
-                className="relative z-30 pointer-events-auto touch-manipulation inline-flex items-center gap-2.5 rounded-full bg-gradient-to-r from-rose-500 via-pink-500 to-rose-400 px-10 py-4 text-sm font-medium text-white shadow-[0_14px_38px_rgba(244,63,94,0.58)] active:scale-95 transition cursor-pointer"
+                className="relative z-30 touch-manipulation inline-flex items-center gap-2.5 rounded-full bg-gradient-to-r from-rose-500 via-pink-500 to-rose-400 px-10 py-4 text-sm font-medium text-white shadow-lg active:scale-95 transition cursor-pointer"
               >
                 <MailOpen className="h-4 w-4" />
                 <span>Start Surprise</span>
@@ -673,14 +638,12 @@ export default function RomanticSurprisePage() {
           {stage === "catch" && (
             <motion.div
               key="catch"
-              initial={{ opacity: 0, scale: 0.92, y: 20 }}
+              initial={{ opacity: 0, scale: 0.94, y: 18 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: -20 }}
-              transition={{ duration: 0.5 }}
-              className="relative overflow-hidden rounded-[2.4rem] border border-pink-200/30 bg-white/[0.08] backdrop-blur-2xl p-8 md:p-10 text-center shadow-[0_30px_100px_rgba(244,63,94,0.4)]"
+              exit={{ opacity: 0, scale: 0.95, y: -18 }}
+              transition={{ duration: 0.4 }}
+              className="relative overflow-hidden rounded-[2.2rem] border border-pink-200/30 bg-white/[0.09] backdrop-blur-xl p-8 md:p-10 text-center shadow-2xl"
             >
-              <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-pink-200/80 to-transparent" />
-
               <p className="text-[11px] uppercase tracking-[0.28em] text-pink-200/90 mb-2">
                 Mini Game · {caughtCount} / 3
               </p>
@@ -701,18 +664,18 @@ export default function RomanticSurprisePage() {
                       onClick={(e) => handleCatchHeart(idx, e)}
                       animate={
                         isCaught
-                          ? { scale: 1.08, y: 0 }
-                          : { y: [0, -16 - idx * 4, 0], scale: [1, 1.09, 1] }
+                          ? { scale: 1.06, y: 0 }
+                          : { y: [0, -12 - idx * 3, 0] }
                       }
                       transition={{
-                        duration: 2 + idx * 0.4,
+                        duration: 2 + idx * 0.35,
                         repeat: isCaught ? 0 : Infinity,
                         ease: "easeInOut",
                       }}
-                      className={`relative z-30 pointer-events-auto touch-manipulation flex h-20 w-20 items-center justify-center rounded-full border-2 transition cursor-pointer ${
+                      className={`relative z-30 touch-manipulation flex h-20 w-20 items-center justify-center rounded-full border-2 transition cursor-pointer ${
                         isCaught
-                          ? "border-emerald-200/80 bg-gradient-to-tr from-emerald-400 to-teal-300 shadow-[0_0_28px_rgba(52,211,153,0.65)]"
-                          : "border-pink-100/70 bg-gradient-to-tr from-rose-500 via-pink-500 to-rose-300 shadow-[0_0_34px_rgba(244,63,94,0.75)] active:scale-90"
+                          ? "border-emerald-200/80 bg-gradient-to-tr from-emerald-400 to-teal-300 shadow-lg"
+                          : "border-pink-100/70 bg-gradient-to-tr from-rose-500 via-pink-500 to-rose-300 shadow-lg active:scale-90"
                       }`}
                     >
                       {isCaught ? (
@@ -733,18 +696,16 @@ export default function RomanticSurprisePage() {
             </motion.div>
           )}
 
-          {/* STAGE 3: SCRATCH CARD */}
+          {/* STAGE 3: MOBILE-FIXED SCRATCH CARD */}
           {stage === "scratch" && (
             <motion.div
               key="scratch"
-              initial={{ opacity: 0, scale: 0.92, y: 20 }}
+              initial={{ opacity: 0, scale: 0.94, y: 18 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: -20 }}
-              transition={{ duration: 0.5 }}
-              className="relative overflow-hidden rounded-[2.4rem] border border-pink-200/30 bg-white/[0.08] backdrop-blur-2xl p-7 md:p-10 text-center shadow-[0_30px_100px_rgba(244,63,94,0.4)]"
+              exit={{ opacity: 0, scale: 0.95, y: -18 }}
+              transition={{ duration: 0.4 }}
+              className="relative overflow-hidden rounded-[2.2rem] border border-pink-200/30 bg-white/[0.09] backdrop-blur-xl p-7 md:p-10 text-center shadow-2xl"
             >
-              <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-pink-200/80 to-transparent" />
-
               <p className="text-[11px] uppercase tracking-[0.28em] text-pink-200/90 mb-2 flex items-center justify-center gap-1.5">
                 <Hand className="h-3.5 w-3.5" /> Secret Scratch Card
               </p>
@@ -752,7 +713,10 @@ export default function RomanticSurprisePage() {
                 Reveal my promise
               </h2>
 
-              <div className="relative mx-auto w-full max-w-sm h-44 rounded-2xl overflow-hidden border border-pink-200/40 bg-gradient-to-br from-rose-950/90 via-pink-900/70 to-rose-950/90 shadow-inner flex items-center justify-center p-5">
+              <div
+                ref={scratchWrapRef}
+                className="relative mx-auto w-full max-w-sm h-44 rounded-2xl overflow-hidden border border-pink-200/40 bg-gradient-to-br from-rose-950/90 via-pink-900/70 to-rose-950/90 flex items-center justify-center p-5 select-none"
+              >
                 <div className="text-center">
                   <Heart
                     className="h-6 w-6 text-pink-300 mx-auto mb-2"
@@ -767,23 +731,15 @@ export default function RomanticSurprisePage() {
                 {!scratchDone && (
                   <canvas
                     ref={scratchCanvasRef}
-                    onPointerDown={(e) => {
-                      e.stopPropagation();
-                      isDrawingRef.current = true;
-                      scratchAt(e.clientX, e.clientY);
-                    }}
-                    onPointerMove={(e) => {
-                      if (!isDrawingRef.current) return;
-                      e.stopPropagation();
-                      scratchAt(e.clientX, e.clientY);
-                    }}
-                    onPointerUp={() => {
-                      isDrawingRef.current = false;
-                    }}
-                    onPointerLeave={() => {
-                      isDrawingRef.current = false;
-                    }}
-                    className="absolute inset-0 z-30 h-full w-full touch-none cursor-crosshair"
+                    onMouseDown={handleScratchStart}
+                    onMouseMove={handleScratchMove}
+                    onMouseUp={handleScratchEnd}
+                    onMouseLeave={handleScratchEnd}
+                    onTouchStart={handleScratchStart}
+                    onTouchMove={handleScratchMove}
+                    onTouchEnd={handleScratchEnd}
+                    style={{ touchAction: "none" }}
+                    className="absolute inset-0 z-30 h-full w-full cursor-crosshair"
                   />
                 )}
               </div>
@@ -819,10 +775,10 @@ export default function RomanticSurprisePage() {
                     spawnBurst(
                       window.innerWidth / 2,
                       window.innerHeight / 2,
-                      36
+                      26
                     );
                   }}
-                  className="relative z-30 pointer-events-auto touch-manipulation inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-rose-500 via-pink-500 to-rose-400 px-7 py-3 text-sm font-medium text-white shadow-[0_10px_28px_rgba(244,63,94,0.48)] active:scale-95 transition cursor-pointer"
+                  className="relative z-30 touch-manipulation inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-rose-500 via-pink-500 to-rose-400 px-7 py-3 text-sm font-medium text-white shadow-lg active:scale-95 transition cursor-pointer"
                 >
                   <span>Read Full Note</span>
                   <ArrowRight className="h-4 w-4" />
@@ -835,14 +791,12 @@ export default function RomanticSurprisePage() {
           {stage === "letter" && (
             <motion.div
               key="letter"
-              initial={{ opacity: 0, y: 24, scale: 0.95 }}
+              initial={{ opacity: 0, y: 20, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -20, scale: 0.96 }}
-              transition={{ duration: 0.5 }}
-              className="relative overflow-hidden rounded-[2.4rem] border border-pink-200/30 bg-white/[0.08] backdrop-blur-2xl p-7 md:p-10 shadow-[0_30px_100px_rgba(244,63,94,0.4)]"
+              exit={{ opacity: 0, y: -18, scale: 0.96 }}
+              transition={{ duration: 0.45 }}
+              className="relative overflow-hidden rounded-[2.2rem] border border-pink-200/30 bg-white/[0.09] backdrop-blur-xl p-7 md:p-10 shadow-2xl"
             >
-              <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-pink-200/80 to-transparent" />
-
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-2 text-pink-200 text-xs uppercase tracking-[0.22em]">
                   <Heart
@@ -873,12 +827,12 @@ export default function RomanticSurprisePage() {
                 {LETTER_LINES.slice(0, visibleLines).map((line, i) => (
                   <motion.p
                     key={i}
-                    initial={{ opacity: 0, y: 12 }}
+                    initial={{ opacity: 0, y: 10 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5 }}
+                    transition={{ duration: 0.4 }}
                     className={
                       i === LETTER_LINES.length - 1
-                        ? "rounded-2xl border border-pink-300/40 bg-gradient-to-r from-rose-500/25 via-pink-500/20 to-rose-400/15 p-4 text-white font-medium shadow-inner"
+                        ? "rounded-2xl border border-pink-300/40 bg-gradient-to-r from-rose-500/25 via-pink-500/20 to-rose-400/15 p-4 text-white font-medium"
                         : "text-pink-50/95"
                     }
                   >
@@ -902,13 +856,10 @@ export default function RomanticSurprisePage() {
                         hello@aayushpanchal.com
                       </p>
                     </div>
-                    <motion.div
-                      animate={{ scale: [1, 1.24, 1] }}
-                      transition={{ duration: 1.9, repeat: Infinity }}
-                      className="text-rose-400"
-                    >
-                      <Heart className="h-6 w-6" fill="currentColor" />
-                    </motion.div>
+                    <Heart
+                      className="h-6 w-6 text-rose-400"
+                      fill="currentColor"
+                    />
                   </div>
 
                   <button
@@ -920,10 +871,10 @@ export default function RomanticSurprisePage() {
                       spawnBurst(
                         window.innerWidth / 2,
                         window.innerHeight / 2,
-                        56
+                        36
                       );
                     }}
-                    className="relative z-30 pointer-events-auto touch-manipulation w-full inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-rose-500 via-pink-500 to-rose-400 py-3.5 text-sm font-medium text-white shadow-[0_12px_34px_rgba(244,63,94,0.52)] active:scale-95 transition cursor-pointer"
+                    className="relative z-30 touch-manipulation w-full inline-flex items-center justify-center gap-2 rounded-full bg-gradient-to-r from-rose-500 via-pink-500 to-rose-400 py-3.5 text-sm font-medium text-white shadow-lg active:scale-95 transition cursor-pointer"
                   >
                     <Sparkles className="h-4 w-4" />
                     <span>See Finale Fireworks</span>
@@ -933,18 +884,16 @@ export default function RomanticSurprisePage() {
             </motion.div>
           )}
 
-          {/* STAGE 5: GRAND FIREWORKS FINALE */}
+          {/* STAGE 5: FINALE */}
           {stage === "finale" && (
             <motion.div
               key="finale"
-              initial={{ opacity: 0, scale: 0.9, y: 20 }}
+              initial={{ opacity: 0, scale: 0.92, y: 18 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.6 }}
-              className="relative overflow-hidden rounded-[2.4rem] border border-pink-200/35 bg-white/[0.08] backdrop-blur-2xl p-9 md:p-11 text-center shadow-[0_30px_110px_rgba(244,63,94,0.48)]"
+              transition={{ duration: 0.5 }}
+              className="relative overflow-hidden rounded-[2.2rem] border border-pink-200/35 bg-white/[0.09] backdrop-blur-xl p-9 md:p-11 text-center shadow-2xl"
             >
-              <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-gradient-to-r from-transparent via-pink-200/80 to-transparent" />
-
               <div className="inline-flex items-center gap-1.5 rounded-full border border-pink-200/30 bg-pink-500/15 px-3.5 py-1 text-[11px] uppercase tracking-[0.2em] text-pink-200 mb-6">
                 <Star className="h-3 w-3 text-amber-200" fill="currentColor" />
                 <span>Made just for you</span>
@@ -955,23 +904,18 @@ export default function RomanticSurprisePage() {
                 onClick={(e) => {
                   e.stopPropagation();
                   setHeartCount((c) => c + 1);
-                  playPianoNote(523.25 + (heartCount % 5) * 90, 1.3, 0.06);
+                  playPianoNote(523.25 + (heartCount % 5) * 90, 1.2, 0.055);
                   const rect = e.currentTarget.getBoundingClientRect();
                   spawnBurst(
                     rect.left + rect.width / 2,
                     rect.top + rect.height / 2,
-                    44
+                    30
                   );
                 }}
                 aria-label="Pop fireworks"
-                className="relative z-30 pointer-events-auto touch-manipulation mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-tr from-rose-600 via-pink-500 to-rose-300 shadow-[0_0_55px_rgba(244,63,94,0.78)] border-2 border-pink-100/60 active:scale-90 transition cursor-pointer"
+                className="relative z-30 touch-manipulation mx-auto mb-6 flex h-24 w-24 items-center justify-center rounded-full bg-gradient-to-tr from-rose-600 via-pink-500 to-rose-300 border-2 border-pink-100/60 shadow-xl active:scale-90 transition cursor-pointer"
               >
-                <motion.div
-                  animate={{ scale: [1, 1.18, 1] }}
-                  transition={{ duration: 1.4, repeat: Infinity }}
-                >
-                  <Heart className="h-11 w-11 text-white" fill="currentColor" />
-                </motion.div>
+                <Heart className="h-11 w-11 text-white" fill="currentColor" />
               </button>
 
               <h2 className="text-2xl md:text-3xl font-semibold text-white mb-2">
@@ -984,7 +928,7 @@ export default function RomanticSurprisePage() {
 
               <p className="text-xs text-pink-200/85 mb-8">
                 {heartCount === 0
-                  ? "Tap the heart (or slide your finger) for musical fireworks"
+                  ? "Tap the heart for musical fireworks"
                   : `${heartCount} ${
                       heartCount === 1 ? "burst" : "bursts"
                     } sent 💗`}
@@ -993,7 +937,7 @@ export default function RomanticSurprisePage() {
               <button
                 type="button"
                 onClick={handleReplay}
-                className="relative z-30 pointer-events-auto touch-manipulation inline-flex items-center gap-2 rounded-full border border-pink-200/35 bg-white/10 px-6 py-2.5 text-xs font-medium text-pink-100 hover:bg-white/15 active:scale-95 transition cursor-pointer"
+                className="relative z-30 touch-manipulation inline-flex items-center gap-2 rounded-full border border-pink-200/35 bg-white/10 px-6 py-2.5 text-xs font-medium text-pink-100 active:scale-95 transition cursor-pointer"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
                 <span>Replay from start</span>
